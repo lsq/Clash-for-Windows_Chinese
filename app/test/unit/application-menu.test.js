@@ -33,7 +33,7 @@ const menu = installApplicationMenu({
 
 assert.equal(menu.template[0].label, "CFW");
 assert.equal(calls.at(-1)[0], "install");
-const quit = menu.template[0].submenu.find(item => item.accelerator === "Command+Q");
+const quit = menu.template[0].submenu.find(item => item.accelerator === "CmdOrCtrl+Q");
 quit.click();
 assert.deepEqual(calls.at(-1), ["quit"]);
 const help = menu.template.find(item => item.role === "help").submenu;

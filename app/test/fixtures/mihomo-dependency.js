@@ -96,7 +96,14 @@ function fixture(t, { version = "1.0.0", materialized = false } = {}) {
         write(path.join(root, "app", spec.serviceManifest), JSON.stringify(serviceManifest(root, spec, digest)));
         write(path.join(root, "app", spec.notice), `original notice:${version}`);
         if (materialized) write(path.join(root, "app", spec.output), binary);
-        manifest.targets.push({ asset: spec.asset, output: spec.output, source: spec.source, sha256: digest });
+        manifest.targets.push({
+            target: name,
+            version,
+            asset: spec.asset,
+            output: spec.output,
+            source: spec.source,
+            sha256: digest
+        });
     }
     write(manifestPath, JSON.stringify(manifest));
     let requests = [];

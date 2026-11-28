@@ -34,8 +34,8 @@ test("public content exposes only fixed hosts and snippet identities, bounded re
     for (const section of ["../secret", "//unrelated.invalid", "rules?query=1"]) await assert.rejects(handler(event, "snippets", section), /Unsupported/);
     await handler(event, "snippets", "rules");
     await handler(event, "update");
-    await handler(event, "ads");
-    assert.equal(calls.length, 3);
+    await assert.rejects(handler(event, "ads"), /Unsupported/);
+    assert.equal(calls.length, 2);
     for (const { url, options } of calls) {
         assert.equal(new URL(url).hostname, "raw.githubusercontent.com");
         assert.equal(options.maxRedirects, 0);

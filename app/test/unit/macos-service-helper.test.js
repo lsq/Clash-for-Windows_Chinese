@@ -32,8 +32,9 @@ test("macOS Service Mode uses the loopback-only hash allow-list helper", () => {
     assert.match(source, /validSystemProxyArgs/);
     const locked = readManifest(root);
     for (const name of ["mac-x64", "mac-arm64"]) {
-        const spec = targetSpec(name, locked.version);
-        const digest = locked.targets.find(entry => entry.output === spec.output).sha256;
+        const entry = locked.targets.find(target => target.target === name);
+        const spec = targetSpec(name, entry.version);
+        const digest = entry.sha256;
         assert.doesNotThrow(() => verifyServiceManifest(root, spec, digest));
     }
 });

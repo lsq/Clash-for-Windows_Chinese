@@ -19,7 +19,20 @@ test("packaged TAP forwarders match their pinned native sources and binary diges
 
 test("both packaged Windows helpers filter all IPv4 multicast and preserve legacy opt-in without opening adapters", {
     skip: process.platform !== "win32" ? "requires Windows executables; portable Go policy tests run during native build" : false
-}, () => {
+}, t => {
+    const probe = Buffer.alloc(20);
+    probe[0] = 0x45;
+    probe.set([224, 0, 0, 251], 16);
+    for (const target of manifest.targets) {
+        const result = spawnSync(path.join(root, target.file), ["-allowMulticast=false", "-checkPacket", probe.toString("hex")], {
+            encoding: "utf8", windowsHide: true, timeout: 5000
+        });
+        if (result.status !== 0 && /CryptAcquireContext failed with error \d+, trying to create NEWKEYSET/.test(result.stdout)) {
+            t.skip("native TAP forwarders require a usable CryptoAPI keyset in this runner");
+            return;
+        }
+        assert.equal(result.status, 0, result.stderr || result.stdout);
+    }
     for (const target of manifest.targets) {
         for (const [destination, filtered] of [["224.0.0.0", true], ["224.0.0.251", true], ["224.0.0.252", true], ["239.255.255.250", true],
             ["239.255.255.255", true], ["223.255.255.255", false], ["240.0.0.0", false], ["10.0.0.1", false], ["255.255.255.255", false]]) {

@@ -8,7 +8,7 @@ const path = require("node:path");
 const http = require("node:http");
 const zlib = require("node:zlib");
 const { Readable } = require("node:stream");
-const got = require("../../main/node_modules/got");
+const { pathToFileURL } = require("node:url");
 const tarStream = require("../../main/node_modules/tar-stream");
 const { createGeoipRuntime } = require("../../main/dist/electron/features/clash-core/geoip-runtime");
 
@@ -21,6 +21,10 @@ const database = Buffer.concat([Buffer.alloc(256), Buffer.from([171, 205, 239]),
 
 test("GeoIP update downloads from loopback and atomically replaces only the fixed database", async t => {
     const home = temporaryHome(t), progress = [];
+    const { default: got } = await import(pathToFileURL(path.join(
+        __dirname,
+        "../../main/node_modules/got/dist/source/index.js"
+    )).href);
     fs.writeFileSync(path.join(home, "Country.mmdb"), "old");
     const server = http.createServer((_request, response) => response.end(database));
     await new Promise(resolve => server.listen(0, "127.0.0.1", resolve));

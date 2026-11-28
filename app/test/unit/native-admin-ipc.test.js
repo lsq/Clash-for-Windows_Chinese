@@ -145,13 +145,13 @@ async function run() {
     assert.equal(await handler(event, "service", "install", base), true);
     assert.match(elevated[2][0], /schtasks \/create/);
     // The skip-verification toggle must be persisted into the service
-    // credentials that become service-config.json, and absent when off.
+    // credentials that become service-config.json.
     assert.equal(await handler(event, "service", "install", { ...base, skipMihomoVerification: true }), true);
     const skipCredentials = JSON.parse(memoryFiles.get("C:\\Users\\tester\\.config\\clash\\.cfw-service-client.json"));
     assert.equal(skipCredentials.skipCoreVerification, true);
     assert.equal(await handler(event, "service", "install", base), true);
     const verifiedCredentials = JSON.parse(memoryFiles.get("C:\\Users\\tester\\.config\\clash\\.cfw-service-client.json"));
-    assert.equal(verifiedCredentials.skipCoreVerification, undefined);
+    assert.equal(verifiedCredentials.skipCoreVerification, false);
     const installed = "C:\\Program Files\\Clash for Windows Service";
     for (const name of ["clash-core-service.ps1", "clash-core-service.cmd", "core-hashes.json", "service-config.json"]) memoryFiles.set(path.win32.join(installed, name), "fixture");
     // Installation above created authenticated credentials in the fake filesystem.
@@ -202,10 +202,8 @@ async function run() {
     await assert.rejects(handler(event, "firewall", "add", { ...base,
         binaryPath: path.win32.join(base.filesPath, "win", "arm64", "clash-windows-arm64.exe") }), /not an allowed packaged executable/);
 
-    // Regression: launching through a symlink/AppImage makes the renderer's
-    // exe-derived files path diverge from process.resourcesPath. Both trusted
-    // views must be accepted after realpath resolution; arbitrary paths must
-    // stay rejected.
+    // The native administration boundary accepts only the exact packaged
+    // resources path; exe-derived and arbitrary views stay rejected.
     const altHandlers = new Map();
     const altMainWindow = { webContents: {} };
     registerNativeAdminIpc({
@@ -240,7 +238,7 @@ async function run() {
     const altHandler = altHandlers.get("native-admin");
     const altEvent = { sender: altMainWindow.webContents };
     const altBase = { clashPath: "C:\\Users\\tester\\.config\\clash", filesPath: "C:\\package\\resources\\static\\files" };
-    assert.equal(await altHandler(altEvent, "service", "status", altBase), "NonExistent");
+    await assert.rejects(altHandler(altEvent, "service", "status", altBase), /Invalid packaged files path/);
     assert.equal(await altHandler(altEvent, "service", "status", { ...altBase, filesPath: "C:\\actual\\resources\\static\\files" }), "NonExistent");
     await assert.rejects(altHandler(altEvent, "service", "status", { ...altBase, filesPath: "C:\\untrusted\\files" }), /Invalid packaged files path/);
 

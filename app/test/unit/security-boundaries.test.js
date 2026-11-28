@@ -11,6 +11,7 @@ const { createUnsafeUrlPolicy } = require("../../main/dist/electron/features/sec
 const { createServiceCredentials, readServiceCredentials } = require("../../main/dist/electron/core/network/service-credentials");
 const { buildPosixServiceInstall, posixServiceDirectory } = require("../../main/dist/electron/features/service-mode/install-posix-service");
 const { createAuthorizedIpcMain } = require("../../main/dist/electron/core/native/authorized-ipc");
+const { config: releaseConfig } = require("../../main/dist/electron/core/release/release-info");
 
 test("all legacy IPC channels reject other frames and the indicator can only show its owner", () => {
     const handlers = new Map(), listeners = new Map();
@@ -40,11 +41,11 @@ test("downloads authorize their owner, restrict update origins, and allocate pri
         const event = { sender: owner, senderFrame: owner.mainFrame };
         registerDownloadIpc({ ipcMain: { handle: (name, fn) => handlers.set(name, fn) }, getMainWindow: () => ({ webContents: owner }), app: { getPath: () => folder }, fs, path, platform: "win32" });
         const download = handlers.get("start-download");
-        const url = "https://github.com/Z-Siqi/Clash-for-Windows_Chinese/releases/download/v1/update.exe";
+        const url = `https://github.com/${releaseConfig.repository}/releases/download/v1/update.exe`;
         assert.throws(() => download({ sender: {}, senderFrame: {} }, url), /sender/);
         assert.throws(() => download({ ...event, senderFrame: {} }, url), /sender/);
         assert.throws(() => download(event, url, path.join(folder, "outside.exe")), /request/);
-        for (const bad of [url.replace("github.com", "github.com.evil.test"), url.replace("https:", "http:"), url.replace("Z-Siqi", "other"), url.replace("update.exe", "update.cmd"), "file:///tmp/update.exe"]) assert.throws(() => download(event, bad), /source/);
+        for (const bad of [url.replace("github.com", "github.com.evil.test"), url.replace("https:", "http:"), url.replace(releaseConfig.repository, "other/repository"), url.replace("update.exe", "update.cmd"), "file:///tmp/update.exe"]) assert.throws(() => download(event, bad), /source/);
         assert.equal(requested.length, 0);
         const target = download(event, url);
         assert.equal(path.dirname(path.dirname(target)), folder);

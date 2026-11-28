@@ -218,10 +218,10 @@ function Resolve-TrustedCore {
     if ($item.PSIsContainer -or ($item.Attributes -band [IO.FileAttributes]::ReparsePoint)) { throw [UnauthorizedAccessException]::new('Core is redirected') }
 
     if (-not $script:skipCoreVerification) {
-    $actualHash = (Get-FileSha256 $fullPath).ToUpperInvariant()
-    if ($actualHash -ne $trustedHashes[$name]) {
-        throw [UnauthorizedAccessException]::new('Core hash does not match the packaged manifest')
-    }
+        $actualHash = (Get-FileSha256 $fullPath).ToUpperInvariant()
+        if ($actualHash -ne $trustedHashes[$name]) {
+            throw [UnauthorizedAccessException]::new('Core hash does not match the packaged manifest')
+        }
     }
 
     if ($manifest.PSObject.Properties.Name -contains 'dependencies') {

@@ -11,11 +11,13 @@ const manifestPath = path.join(appRoot, "clash_core/mihomo-core-manifest.json");
 const manifest = JSON.parse(fs.readFileSync(manifestPath, "utf8").replace(/^\uFEFF/, ""));
 
 assert.equal(manifest.project, "MetaCubeX/mihomo");
-assert.match(manifest.version, /^\d+\.\d+\.\d+$/);
 assert.equal(manifest.targets.length, 6);
 assert.equal(manifest.targets.some(target => /win32-ia32|windows-386/.test(target.output)), false);
 
 for (const target of manifest.targets) {
+    assert.match(target.target, /^(win|linux|mac)-(x64|arm64)$/);
+    assert.match(target.version, /^\d+\.\d+\.\d+$/);
+    assert.match(target.source, new RegExp(`/download/v${target.version}/`));
     const binaryPath = path.join(appRoot, target.output);
     assert.equal(fs.existsSync(binaryPath), true, `missing ${target.output}`);
     const binary = fs.readFileSync(binaryPath);
@@ -29,8 +31,8 @@ for (const target of manifest.targets) {
     assert.match(target.source, /^https:\/\/github\.com\/MetaCubeX\/mihomo\/releases\/download\//);
     const filesRoot = target.output.slice(0, target.output.indexOf("/static/files/") + "/static/files/".length);
     const notice = fs.readFileSync(path.join(appRoot, filesRoot, "MIHOMO_NOTICE.txt"), "utf8");
-    assert.ok(notice.split(/\r?\n/).includes(`Version: ${manifest.version}`));
+    assert.ok(notice.split(/\r?\n/).includes(`Version: ${target.version}`));
     assert.match(notice, /GNU General Public License v3\.0/);
 }
 
-console.log(`Mihomo ${manifest.version} assets: PASS`);
+console.log("Mihomo assets: PASS");

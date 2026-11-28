@@ -96,7 +96,7 @@ test("stale service hashes stop preparation before downloading", async t => {
 test("manifest validation rejects path traversal, untrusted sources, duplicates and floating versions", t => {
     const f = fixture(t);
     for (const mutate of [
-        m => { m.version = "latest"; },
+        m => { m.targets[0].version = "latest"; },
         m => { m.targets[0].output = "../outside.exe"; },
         m => { m.targets[0].source = "https://example.org/mihomo.zip"; },
         m => { m.targets[0].sha256 = "invalid"; },
@@ -174,11 +174,11 @@ test("Windows binary validation keeps both headers on one open file and closes i
 test("an upgrade resolves every platform before committing binaries, notices and allow-lists", async t => {
     const f = fixture(t, { materialized: true });
     const manifest = await updateMihomo("2.0.0", f);
-    assert.equal(manifest.version, "2.0.0");
+    assert.equal(manifest.targets.every(target => target.version === "2.0.0"), true);
     assert.equal(f.requests.length, 6);
     assert.deepEqual(readManifest(f.root), manifest);
     for (const name of Object.keys(targets)) {
-        const spec = targetSpec(name, manifest.version);
+        const spec = targetSpec(name, "2.0.0");
         const entry = manifest.targets.find(item => item.output === spec.output);
         assert.equal(sha256(path.join(f.root, "app", spec.output)), entry.sha256);
         verifyServiceManifest(f.root, spec, entry.sha256);

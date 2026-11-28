@@ -40,44 +40,31 @@ function createPage(overrides = {}) {
     return { page, opened, saved };
 }
 
-test("feedback page owns external links and advertisement refresh", async () => {
-    const { page, opened, saved } = createPage();
-    const vm = { ...page.data(), ...page.methods, settings: { disableLoadingAdsLink: false } };
+test("feedback page owns external links and clears advertisements without a remote refresh", async () => {
+    let requests = 0;
+    const { page, opened, saved } = createPage({
+        publicContent: { getAds: async () => { requests++; return { status: 200, data: { feedback: [] } }; } }
+    });
+    const vm = {
+        ...page.data(),
+        ...page.methods,
+        settings: { disableLoadingAdsLink: false },
+        adImages: [{ img: "stale", click: "https://stale.test/" }]
+    };
     vm.select(2);
     assert.equal(opened[0], FEEDBACK_LINKS[2]);
     let enter;
     page.beforeRouteEnter({}, {}, callback => { enter = callback; });
     await enter(vm);
-    assert.deepEqual(vm.adImages, [{ img: "fresh", click: "https://fresh.test/path" }]);
-    assert.deepEqual(saved, [["ads", [{ img: "fresh", click: "https://fresh.test/path" }]]]);
+    assert.deepEqual(vm.adImages, []);
+    assert.equal(requests, 0);
+    assert.deepEqual(saved, []);
+    vm.adImages = [{ img: "fresh", click: "https://fresh.test/path" }];
     vm.adClick(0);
     assert.equal(opened[1], "https://fresh.test/path");
     vm.adImages = [{ click: "file:///C:/malware.exe" }];
     assert.equal(vm.adClick(0), false);
     assert.equal(opened.length, 2);
-});
-
-test("feedback does not load cached or remote advertisements while disabled, including late responses", async () => {
-    let requests = 0, complete;
-    const { page, saved } = createPage({ publicContent: { getAds: () => {
-        requests++;
-        return new Promise(resolve => { complete = resolve; });
-    } } });
-    let enter;
-    page.beforeRouteEnter({}, {}, callback => { enter = callback; });
-    const vm = { ...page.data(), settings: { disableLoadingAdsLink: true } };
-    await enter(vm);
-    assert.equal(requests, 0);
-    assert.deepEqual(vm.adImages, []);
-    vm.settings.disableLoadingAdsLink = false;
-    const pending = enter(vm);
-    assert.equal(requests, 1);
-    vm.settings.disableLoadingAdsLink = true;
-    page.watch["settings.disableLoadingAdsLink"].call(vm, true);
-    complete({ status: 200, data: { feedback: ["late advertisement"] } });
-    await pending;
-    assert.deepEqual(vm.adImages, []);
-    assert.deepEqual(saved, []);
 });
 
 test("feedback lazy image preserves loading, loaded and failed states", () => {
@@ -96,7 +83,7 @@ test("feedback page leaves vertical space above every title", () => {
     assert.match(styles, /\.title\[data-v-4a737543\]\s*\{[^}]*margin-top:\s*0\.618em;/);
 });
 
-test("disabled advertisements show a muted explanation and risk notice without mounting cached images", () => {
+test("feedback page does not mount advertisement content even when legacy state is set", () => {
     const Vue = require("../../main/node_modules/vue");
     const { createTranslator } = require("../../main/dist/electron/core/i18n/language");
     const nodes = node => !node ? [] : [node, ...(node.children || node.componentOptions?.children || []).flatMap(nodes)];
@@ -107,11 +94,12 @@ test("disabled advertisements show a muted explanation and risk notice without m
         vm.isShowAds = true;
         vm.adImages = [{ img: "https://fixture.test/image.png" }];
         const rendered = nodes(vm._render());
-        assert.ok(rendered.some(node => node.text === labels.advertisementsDisabled()));
-        assert.ok(rendered.some(node => node.text === labels.advertisementRisk()));
+        assert.equal(rendered.some(node => node.text === labels.advertisementOriginal()), false);
+        assert.equal(rendered.some(node => node.text === labels.advertisementsDisabled()), false);
+        assert.equal(rendered.some(node => node.text === labels.advertisementRisk()), false);
         assert.equal(rendered.some(node => node.componentOptions?.tag === "lazy-image-view"), false);
-        assert.ok(rendered.some(node => node.tag === "p" && node.data.staticClass.includes("opacity-60")));
         const card = rendered.find(node => node.tag === "pre");
+        assert.ok(card);
         assert.equal(card.data.style.height, "auto");
         assert.equal(card.data.style.maxHeight, "80%");
         assert.equal(card.data.style.width, "min(480px, calc(100% - 32px))");

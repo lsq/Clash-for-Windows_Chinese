@@ -83,7 +83,8 @@ test("i18n preserves migrated catalogs apart from reviewed additions and copy up
         "dnsAnswer", "dnsAdditional", "dhcpIPRange", "rangeFrom", "rangeTo", "primaryDNS", "alternativeDNS", "continueAction",
         "profileNotMapping", "mixinNotMapping", "selectedProfileMissing", "profileSwitchStatus", "profileApplyError", "profileErrorLocation", "profileInvalidYaml",
         "tapAdapter", "tapPermission", "tapPermissionDescribe", "tapMixinOnly", "tapDisable", "tapStatusUnknown", "tapNotInstalled", "tapDisabled", "tapRestricted", "tapEnabled", "tapEnabledDescribe", "tapMixinDescribe", "tapDisabledDescribe", "tapAuthorizationExample", "tapYamlAuthorization", "tapJsAuthorization",
-        "skipMihomoVerification", "skipMihomoVerificationDescribe"
+        "skipMihomoVerification", "skipMihomoVerificationDescribe",
+        "useSystemMihomo", "useSystemMihomoDescribe"
     ]);
     for (const [locale, hash] of Object.entries(hashes)) {
         const catalog = require(`../../main/dist/electron/core/i18n/locales/${locale}.json`);

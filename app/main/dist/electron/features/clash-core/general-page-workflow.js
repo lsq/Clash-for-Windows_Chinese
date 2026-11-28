@@ -74,7 +74,10 @@ function createGeneralPageWorkflow({
         "settings.proxyCore"() { this.invalidateCoreVersion(); this.refreshFirewallStatus(); },
         isLocalMode() { this.refreshFirewallStatus(); },
         "$parent.isCoreRestarting"(value) { if (value) this.invalidateCoreVersion(); else this.refreshFirewallStatus(); },
-        async clashPath() { this.serviceNeedUpdate = this.settings.skipServiceUpdateCheck ? false : await service.needUpdate(); }
+        async clashPath() {
+            this.serviceNeedUpdate = (this.settings.skipMihomoVerification || this.settings.useSystemMihomo)
+                ? false : await service.needUpdate();
+        }
     };
 
     const computed = {

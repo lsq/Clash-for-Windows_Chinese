@@ -3,6 +3,9 @@ const { normalizeCoreType } = require("../../core/clash-core/core-selection");
 const { resolveTapMode } = require("../../core/network/legacy-tap-policy");
 
 const DEFAULT_TRAY_ORDERS = [["icon"], ["status", "traffic", "text"]];
+const RESERVED_CONFIG_KEYS = new Set([
+    "external-controller", "secret", "mixed-port", "port", "socks-port"
+]);
 
 function mergeSettings(settings = {}) {
     const { legacyTapEnabled: _legacyTapEnabled, ...saved } = settings;
@@ -13,6 +16,8 @@ function mergeSettings(settings = {}) {
             "shortcutShowHideDashboard"].map(key => [key, settings[key] ?? ""])),
         showNewVersionIcon: settings.showNewVersionIcon !== false,
         hideAfterStartup: settings.hideAfterStartup === true,
+        startupConfigFields: Array.isArray(settings.startupConfigFields) ? settings.startupConfigFields.filter(key => typeof key === "string" && key && !RESERVED_CONFIG_KEYS.has(key))
+    : ["external-ui", "external-ui-name", "external-ui-url"],
         randomControllerPort: settings.randomControllerPort !== false,
         runTimeFormat: settings.runTimeFormat || "hh : mm : ss",
         trayOrders: settings.trayOrders || cloneDefaultTrayOrders(),

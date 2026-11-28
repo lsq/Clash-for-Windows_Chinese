@@ -355,9 +355,9 @@ async function run() {
         }
     });
     await windowsSkipVerification.installService(0, { skipMihomoVerification: true });
-    assert.deepEqual(windowsSkipExtras, [{ skipCoreVerification: true }]);
+    assert.deepEqual(windowsSkipExtras, [{ skipCoreVerification: true, useSystemMihomo: false }]);
     await windowsSkipVerification.installService(0);
-    assert.equal(windowsSkipExtras[1], undefined);
+    assert.deepEqual(windowsSkipExtras[1], { skipCoreVerification: false, useSystemMihomo: false });
 
     const windowsUpdateExtras = [];
     const windowsUpdateSkipVerification = createManager({
@@ -380,7 +380,7 @@ async function run() {
         }
     });
     await windowsUpdateSkipVerification.updateService({ skipMihomoVerification: true });
-    assert.deepEqual(windowsUpdateExtras, [{ skipCoreVerification: true }]);
+    assert.deepEqual(windowsUpdateExtras, [{ skipCoreVerification: true, useSystemMihomo: false }]);
 
     const rendererSource = readRendererCompositionSource(root);
     assert.doesNotMatch(rendererSource, /features\/service-mode\/service-mode-manager/);

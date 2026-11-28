@@ -39,7 +39,7 @@ test("Linux Service Mode helper is loopback-only and starts only hash-allow-list
     // packaged-core hash check; the default path must stay verified.
     assert.match(source, /SkipCoreVerification bool `json:"skipCoreVerification"`/);
     assert.match(source, /if policy\.SkipCoreVerification \{/);
-    assert.match(source, /\} else if err := verifyInstalledExecutable\(target, digest\); err != nil \{/);
+    assert.match(source, /\} else\s+if err := verifyInstalledExecutable\(target, digest\); err != nil \{/);
 });
 
 for (const target of targets) {

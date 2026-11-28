@@ -31,7 +31,12 @@ if (-not $Worker) {
         $killInfo.UseShellExecute = $false
         $killInfo.CreateNoWindow = $true
         $killProcess = [System.Diagnostics.Process]::Start($killInfo)
-        if (-not $killProcess.WaitForExit(500)) { $killProcess.Kill(); $workerProcess.Kill() }
+        if (-not $killProcess.WaitForExit(500)) { $killProcess.Kill() }
+        # taskkill can be denied even for our own child in constrained runners.
+        # The worker must stop holding the caller's pipes before this exits.
+        if (-not $workerProcess.HasExited) {
+            try { $workerProcess.Kill(); $null = $workerProcess.WaitForExit(1000) } catch { }
+        }
         if ($configured) { Write-Output 'CFW_TAP_CONFIGURED'; exit 0 }
         Write-Output 'CFW_TAP_SETUP_TIMEOUT: driver may be installed; adapter configuration is not complete.'
         exit 10

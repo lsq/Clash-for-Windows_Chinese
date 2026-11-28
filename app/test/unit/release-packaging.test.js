@@ -99,7 +99,7 @@ for (const target of ["linux-x64", "linux-arm64"]) {
         fs.writeFileSync(path.join(packagePath, "cfw"), Buffer.from([0x7f, 69, 76, 70]));
         fs.writeFileSync(path.join(packagePath, "chrome-sandbox"), Buffer.from([0x7f, 69, 76, 70]));
         const output = path.join(folder, "package.deb");
-        await createDeb({ packagePath, target, version: "0.20.39.4", output, staging: path.join(folder, "staging"), applicationId: "com.lbyczf.clashwin" });
+        await createDeb({ packagePath, target, version: "0.20.39", output, staging: path.join(folder, "staging"), applicationId: "com.lbyczf.clashwin" });
         const archive = fs.readFileSync(output);
         assert.equal(archive.subarray(0, 8).toString(), "!<arch>\n");
         const members = new Map();

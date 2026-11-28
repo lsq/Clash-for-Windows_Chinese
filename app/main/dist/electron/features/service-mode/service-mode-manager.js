@@ -167,7 +167,7 @@ function createServiceModeManager(dependencies) {
             const name = arch === "arm64" ? "mihomo-linux-arm64" : "mihomo-linux-amd64";
             const systemPath = findSystemMihomo();
             if (!systemPath) throw new Error("System mihomo not found");
-            manifest.cores = manifest.cores.filter(c => c.name !== name);
+            manifest.cores = manifest.cores.filter(core => core.name !== name);
             extra = { coreOverrides: { [name]: systemPath } };
         }
         if (options.skipMihomoVerification) extra = { ...extra, skipCoreVerification: true };

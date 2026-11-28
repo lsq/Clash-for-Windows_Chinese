@@ -14,17 +14,27 @@ const { createClashCoreRuntime } = require(path.join(
 const calls = [];
 const stdoutListeners = new Map();
 const stderrListeners = new Map();
+const processListeners = new Map();
+function addListener(listeners, event, listener) {
+    listeners.set(event, [...(listeners.get(event) || []), listener]);
+}
+function emit(listeners, event, value) {
+    for (const listener of listeners.get(event) || []) listener(value);
+}
 const processHandle = {
     pid: 123,
     stdout: {
-        on: (event, listener) => stdoutListeners.set(event, listener),
+        on: (event, listener) => addListener(stdoutListeners, event, listener),
         pipe: stream => calls.push(["stdout-pipe", stream])
     },
     stderr: {
-        on: (event, listener) => stderrListeners.set(event, listener),
+        on: (event, listener) => addListener(stderrListeners, event, listener),
         pipe: stream => calls.push(["stderr-pipe", stream])
     },
-    on: (event, listener) => calls.push(["process-on", event, listener])
+    on: (event, listener) => {
+        calls.push(["process-on", event, listener]);
+        addListener(processListeners, event, listener);
+    }
 };
 const childProcess = {
     spawn(command, args, options) {
@@ -46,7 +56,17 @@ const fakeFs = {
         callback();
     },
     createWriteStream(file, options) {
-        const stream = { file, options };
+        const stream = {
+            file,
+            options,
+            writableLength: 0,
+            write(chunk) {
+                calls.push(["stream-write", file, chunk]);
+            },
+            end() {
+                calls.push(["stream-end", file]);
+            }
+        };
         calls.push(["stream", file, options]);
         return stream;
     }
@@ -112,9 +132,10 @@ async function run() {
         "2000-01-01-000000.log", "2000-01-01-000000-1234567890.log",
         "2000-01-01-000000-12345678-1234-1234-1234-123456789abc.log"
     ]);
-    await stdoutListeners.get("data")(Buffer.from("INF [API] listening addr=127.0.0.1"));
+    await emit(stdoutListeners, "data", Buffer.from("INF [API] listening addr=127.0.0.1"));
     assert.equal(calls.some(call => call[0] === "ready"), true);
-    await stdoutListeners.get("data")(Buffer.from('time="now" level=info msg="[API] listening addr=127.0.0.1:9090"'));
+    assert.equal(calls.some(call => call[0] === "stream-write" && call[2].toString().includes("[API]")), true);
+    await emit(stdoutListeners, "data", Buffer.from('time="now" level=info msg="[API] listening addr=127.0.0.1:9090"'));
     assert.equal(calls.filter(call => call[0] === "ready").length, 1);
 
     await runtime.start({
@@ -143,12 +164,14 @@ async function run() {
         detached: false,
         stdio: ["ignore", "pipe", "pipe"]
     });
-    await stderrListeners.get("data")(
+    await emit(stderrListeners, "data",
         Buffer.from('time="now" level=info msg="RESTful API listening at: 127.0.0.1:9090"')
     );
     assert.equal(calls.some(call => call[0] === "mihomo-ready"), true);
 
     await runtime.stop({ processHandle, lightweightMode: false, platform: "win32" });
+    emit(processListeners, "exit", 0, null);
+    assert.equal(calls.some(call => call[0] === "stream-end"), true);
     assert.equal(calls.some(call => call[1] === "taskkill" && call[2].join(" ") === "/F /PID 123"), true);
     assert.equal(calls.some(call => call[0] === "service-stop"), true);
 

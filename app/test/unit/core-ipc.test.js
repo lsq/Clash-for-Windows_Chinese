@@ -17,6 +17,10 @@ const {
 const {
     registerMainWindowLifecycle
 } = require(path.join(featureRoot, "window/register-main-window-lifecycle"));
+const { config: releaseConfig } = require(path.join(
+    root,
+    "app/main/dist/electron/core/release/release-info"
+));
 
 async function main() {
     const handlers = new Map();
@@ -199,7 +203,7 @@ async function main() {
     await handlers.get("clipboard")({ sender: mainWindow.webContents }, "writeText", "copy me");
     assert.deepEqual(calls.at(-1), ["clipboard-write", "copy me"]);
 
-    const updateUrl = "https://github.com/Z-Siqi/Clash-for-Windows_Chinese/releases/download/v1/update.exe";
+    const updateUrl = `https://github.com/${releaseConfig.repository}/releases/download/v1/update.exe`;
     const updateTarget = await handlers.get("start-download")({ sender: mainWindow.webContents, senderFrame: mainWindow.webContents.mainFrame }, updateUrl);
     assert.deepEqual(calls.at(-1), ["downloadURL", updateUrl]);
     const itemListeners = new Map();

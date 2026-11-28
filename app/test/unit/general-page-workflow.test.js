@@ -275,6 +275,7 @@ test("general page route entry loads version, service status and initializes the
         schedule: (callback, delay) => { calls.push(["schedule", delay]); callback(); }
     });
     const page = {
+        settings: {},
         setupComponent() { calls.push(["setup"]); },
         setupSwitches() { calls.push(["switches"]); }
     };
@@ -289,7 +290,7 @@ test("general page route entry loads version, service status and initializes the
     ]);
 });
 
-test("skipServiceUpdateCheck suppresses the needUpdate probe on route entry and clashPath watch", async () => {
+test("skipMihomoVerification and useSystemMihomo suppress the needUpdate probe on route entry and clashPath watch", async () => {
     const calls = [];
     const { workflow } = createWorkflow({
         electron: { ipcRenderer: { invoke: async () => "1.2.3" }, shell: {}, clipboard: {} },
@@ -297,7 +298,7 @@ test("skipServiceUpdateCheck suppresses the needUpdate probe on route entry and 
         schedule: callback => callback()
     });
     const page = {
-        settings: { skipServiceUpdateCheck: true },
+        settings: { skipMihomoVerification: true, useSystemMihomo: false },
         setupComponent() { calls.push(["setup"]); },
         setupSwitches() { calls.push(["switches"]); }
     };
@@ -308,6 +309,11 @@ test("skipServiceUpdateCheck suppresses the needUpdate probe on route entry and 
     assert.equal(page.serviceNeedUpdate, false);
     assert.deepEqual(calls, [["setup"], ["switches"]]);
 
+    await workflow.watch.clashPath.call(page);
+    assert.equal(page.serviceNeedUpdate, false);
+    assert.deepEqual(calls, [["setup"], ["switches"]]);
+
+    page.settings = { skipMihomoVerification: false, useSystemMihomo: true };
     await workflow.watch.clashPath.call(page);
     assert.equal(page.serviceNeedUpdate, false);
     assert.deepEqual(calls, [["setup"], ["switches"]]);

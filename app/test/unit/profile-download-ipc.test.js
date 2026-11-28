@@ -41,7 +41,7 @@ test("profile download host authenticates frames and loads only saved parser pol
     const request = { id: 1, home, url: "https://example.test/profile", headersString: "" };
     assert.throws(() => handlers["profile-download"]({ ...event, senderFrame: {} }, request), /sender/);
     assert.throws(() => handlers["profile-download"](event, { ...request, home: root }), /home/);
-    assert.throws(() => handlers["profile-download"](event, { ...request, url: "file:///arbitrary" }), /request/);
+    assert.throws(() => handlers["profile-download"](event, { ...request, url: "ftp://arbitrary" }), /request/);
     await handlers["profile-download"](event, { ...request, settings: { profileParsersText: "renderer code" }, profilesPath: root });
     assert.equal(message.app.settings.profileParsersText, "saved policy");
     assert.equal(message.app.profilesPath, folder);

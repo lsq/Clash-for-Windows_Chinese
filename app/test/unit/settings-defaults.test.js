@@ -35,7 +35,7 @@ assert.deepEqual(defaults, {
     allowRemoteProfileParsers: false,
     allowHttpExternalLinks: false,
     trayProxiesStyle: 2,
-    skipServiceUpdateCheck: false,
+    startupConfigFields: ["external-ui", "external-ui-name", "external-ui-url"],
     useSystemMihomo: false,
     skipMihomoVerification: false,
     proxyCore: "mihomo"
@@ -67,6 +67,8 @@ assert.equal(custom.preserved, "value");
 assert.equal(custom.connProxyDisconnect, false);
 assert.equal(mergeSettings({ legacyTapEnabled: false, proxyCore: "clash" }).legacyTapMode, "disabled");
 assert.equal(mergeSettings({ proxyCore: "clash" }).legacyTapMode, "mixin");
+assert.deepEqual(mergeSettings({ startupConfigFields: ["external-ui", "secret", ""] }).startupConfigFields, ["external-ui"]);
+assert.deepEqual(mergeSettings({ startupConfigFields: [] }).startupConfigFields, []);
 assert.equal(mergeSettings({ tapAllowMulticast: true }).tapAllowMulticast, true);
 assert.equal(mergeSettings({ tapAllowMulticast: "true" }).tapAllowMulticast, false);
 assert.equal(custom.allowRemoteProfileParsers, true);

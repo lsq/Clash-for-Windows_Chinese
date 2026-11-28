@@ -161,9 +161,10 @@ async function checkDynamicMenu() {
         ["get", "/providers/proxies"]
     ]);
     const groups = menu.find(item => item.label === "Proxy Groups").submenu;
-    assert.equal(groups[0].label, "GLOBAL");
-    assert.equal(groups[1].submenu[0].icon.size.width, 8);
-    groups[1].submenu[1].click();
+    assert.deepEqual(groups.map(group => group.label), ["Auto", "GLOBAL"]);
+    const autoGroup = groups.find(group => group.label === "Auto");
+    assert.equal(autoGroup.submenu[0].icon.size.width, 8);
+    autoGroup.submenu[1].click();
     await new Promise(resolve => setImmediate(resolve));
     assert.deepEqual(requests.at(-1), ["put", "/proxies/Auto", { name: "Slow" }]);
     assert.deepEqual(dynamicCalls.slice(-2), [
