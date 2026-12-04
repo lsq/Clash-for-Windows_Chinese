@@ -65,3 +65,28 @@ test("random controller port remains loopback and manual mixed port survives sta
     await assert.rejects(repo.randomizePorts({ ...input, getPort: async () => 65536 }), /Invalid generated/);
     assert.equal(changes.length, 1);
 });
+
+test("startup field synchronization treats an empty selection as the default fields", async t => {
+    const { repo, home, assets } = setup(t);
+    await repo.initialize(home, assets);
+    const file = path.join(home, "config.yaml");
+    fs.writeFileSync(file, "# keep\nmixed-port: 7890\nexternal-ui: old\nexternal-ui-name: old-name\nexternal-ui-url: old-url\n");
+    await repo.syncStartupFields({
+        clashPath: home,
+        config: {
+            "external-ui": "new-ui",
+            "external-ui-name": "New UI",
+            "external-ui-url": "https://example.test/ui"
+        },
+        fields: []
+    });
+    const updated = repo.load(home);
+    assert.equal(updated["external-ui"], "new-ui");
+    assert.equal(updated["external-ui-name"], "New UI");
+    assert.equal(updated["external-ui-url"], "https://example.test/ui");
+    assert.match(fs.readFileSync(file, "utf8"), /# keep/);
+
+    await repo.syncStartupFields({ clashPath: home, config: { "external-ui": "only-ui" }, fields: ["external-ui"] });
+    assert.equal(repo.load(home)["external-ui"], "only-ui");
+    assert.equal(repo.load(home)["external-ui-name"], "New UI");
+});

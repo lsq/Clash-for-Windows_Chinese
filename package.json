@@ -36,7 +36,7 @@
     "node": ">=18"
   },
   "devDependencies": {
-    "@electron/asar": "4.3.0",
+    "@electron/asar": "^4.3.4",
     "@electron/packager": "20.3.0",
     "esbuild": "0.28.2",
     "https-proxy-agent": "7.0.6",
@@ -44,7 +44,7 @@
     "yauzl": "3.4.0"
   },
   "overrides": {
-    "dompurify": "3.4.17"
+    "dompurify": "3.5.1"
   },
   "allowScripts": {
     "esbuild@0.28.2": true

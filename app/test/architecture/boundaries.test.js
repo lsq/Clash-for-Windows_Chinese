@@ -89,6 +89,11 @@ assert.doesNotMatch(
 for (const call of ["refreshRendererProfile(this,", "createRendererAppModule({", "createRendererStore({", "createRendererConfiguration(this,", "mountRendererApplication({", "createRendererRouter({", "createRendererCapabilities({", "persistSelection({"]) {
     assert.equal(rendererDelegationSource.includes(call), true, `renderer composition must delegate via ${call}`);
 }
+assert.match(
+    fs.readFileSync(path.join(electronRoot, "entry/renderer/create-pages.js"), "utf8"),
+    /refreshRendererProfile:[\s\S]*?coreConfigRepository: runtime\.coreConfigRepository/,
+    "renderer profile refresh must receive the core configuration client"
+);
 for (const factory of [
     "createProfileDownloadClient", "createUserScriptClient", "createFeedbackPage",
     "createIntervalScheduler", "createServerPageWorkflow",

@@ -2,6 +2,7 @@
 
 const { writeAtomic } = require("../../core/storage/atomic-file");
 const { updateYamlValue } = require("../../core/storage/yaml-file");
+const DEFAULT_STARTUP_FIELDS = ["external-ui", "external-ui-name", "external-ui-url"];
 
 function createCoreConfigRepository({ fs, path, yaml, uuid, platform, arch, shouldReplaceWintun }) {
     return {
@@ -59,6 +60,22 @@ function createCoreConfigRepository({ fs, path, yaml, uuid, platform, arch, shou
                 confData = { ...confData, [key]: value };
                 onChange(confData);
             }
+        },
+        async syncStartupFields({ clashPath, config, fields }) {
+            const keys = Array.isArray(fields) && fields.length ? fields : DEFAULT_STARTUP_FIELDS;
+            const file = path.join(clashPath, "config.yaml");
+            const document = yaml.parseDocument(fs.readFileSync(file, "utf8"));
+            if (document.errors.length) return;
+            let dirty = false;
+            for (const key of keys) {
+                const value = config[key];
+                if (value === undefined || value === null || value === "") {
+                    if (document.get(key) !== undefined) { document.delete(key); dirty = true; }
+                } else if (document.get(key) !== value) {
+                    document.set(key, value); dirty = true;
+                }
+            }
+            if (dirty) writeAtomic({ fs, path, file, content: document.toString() });
         }
     };
 }

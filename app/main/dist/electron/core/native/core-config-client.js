@@ -12,6 +12,7 @@ function createCoreConfigClient({ ipcRenderer, shouldReplaceWintun }) {
         metadata: home => call("metadata", { home }),
         reset: home => call("reset", { home }),
         update: (home, key, value) => call("update-value", { home, key, value }),
+        syncStartupFields: ({ clashPath, config, fields }) => call("sync-startup-fields", { home: clashPath, config, fields }),
         async updateGeoip(home, { url, token }, onProgress) {
             const id = ++sequence;
             const progress = (_event, value) => { if (value.id === id) onProgress(value.percent); };

@@ -27,7 +27,7 @@ if (monacoPackage.version !== "0.57.0" || lockedPackage?.version !== monacoPacka
 }
 if (!lockedPackage.integrity) throw new Error("The Monaco lockfile entry has no integrity hash");
 // Monaco pins an older sanitizer; the repository override supplies its security fixes.
-if (monacoPackage.dependencies?.dompurify !== "3.4.15" || lockedDomPurify?.version !== "3.4.17"
+if (monacoPackage.dependencies?.dompurify !== "3.4.15" || lockedDomPurify?.version !== "3.5.1"
     || domPurifyPackage.version !== lockedDomPurify.version || !lockedDomPurify.integrity) {
     throw new Error(`Unexpected locked DOMPurify version: ${lockedDomPurify?.version || "missing"}`);
 }

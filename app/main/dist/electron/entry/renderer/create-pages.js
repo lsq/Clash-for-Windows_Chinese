@@ -77,7 +77,9 @@ function createRendererPages({ Vuex, modifyState, runtime, components, version }
         serviceActiveStatus: serviceModule.status.Active,
         runtimeState: modifyState, getLanguage: language,
         refreshRendererProfile: (vm, dependencies) => refreshProfile(vm, {
-            ...dependencies, onProfileApplied: () => store.commit("ADD_PROFILE_REFRESH_TIMES", { times: 1 })
+            ...dependencies,
+            coreConfigRepository: runtime.coreConfigRepository,
+            onProfileApplied: () => store.commit("ADD_PROFILE_REFRESH_TIMES", { times: 1 })
         }),
         profileNetworkEffects: runtime.profileNetworkEffects,
         runMixin: runtime.runMixin,

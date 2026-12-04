@@ -55,7 +55,7 @@ test("generated Monaco assets have a complete auditable manifest and browser-onl
         version: "0.57.0",
         integrity: lockfile.packages["node_modules/monaco-editor"].integrity
     });
-    assert.deepEqual(manifest.bundledDependencies, { dompurify: "3.4.17", marked: "14.0.0" });
+    assert.deepEqual(manifest.bundledDependencies, { dompurify: "3.5.1", marked: "14.0.0" });
     assert.equal(manifest.builder, "esbuild@0.28.2");
     for (const [relative, expected] of Object.entries(manifest.files)) {
         const file = path.join(generatedRoot, relative);
@@ -80,7 +80,7 @@ test("Monaco bundles the patched sanitizer instead of its embedded vulnerable co
     assert.equal(manifest.inputs.some(file => file.endsWith("monaco-editor/esm/vs/base/browser/dompurify/dompurify.js")), false);
     assert.ok("LICENSE.dompurify.txt" in manifest.files);
     const runtime = fs.readFileSync(path.join(generatedRoot, "monaco.js"), "utf8");
-    assert.equal(runtime.includes("DOMPurify 3.4.17"), true);
+    assert.equal(runtime.includes("DOMPurify 3.5.1"), true);
     assert.equal(runtime.includes("DOMPurify 3.4.15"), false);
 });
 

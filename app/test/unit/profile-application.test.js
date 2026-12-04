@@ -268,6 +268,52 @@ test("a failed timing sink cannot change a successful apply", async () => {
     assert.equal((await h.apply(h.input)).success, true);
 });
 
+test("startup fields receive the home path and cannot fail an accepted profile", async () => {
+    const synced = [];
+    const h = harness({
+        coreConfigRepository: {
+            async syncStartupFields(input) { synced.push(input); throw Error("disk full"); }
+        }
+    });
+    h.input.clashPath = "/temporary/clash";
+    h.input.settings = { startupConfigFields: ["external-ui"] };
+    const originalError = console.error;
+    const logged = [];
+    console.error = (...args) => logged.push(args);
+    try {
+        assert.deepEqual(await h.apply(h.input), { success: true, message: null });
+    } finally {
+        console.error = originalError;
+    }
+    assert.equal(synced.length, 1);
+    assert.equal(synced[0].clashPath, "/temporary/clash");
+    assert.deepEqual(synced[0].fields, ["external-ui"]);
+    assert.equal(logged.length, 1);
+    assert.match(logged[0][1].message, /disk full/);
+});
+
+test("renderer profile refresh forwards its home directory to startup field synchronization", async () => {
+    const { refreshProfile } = require("../../main/dist/electron/entry/renderer/refresh-profile");
+    const synced = [];
+    const model = {
+        clashPath: "/temporary/clash",
+        profilesPath: "temporary", profiles: { index: 0, files: [{ time: "one" }] },
+        settings: { startupConfigFields: ["external-ui"] }, confData: {}, menuItems: [],
+        clashApi: { putConfig: async () => ({ status: 204 }) },
+        setCurrentProfilePayload() {}, setMenuItems() {}, resetDNS() {}, killSpawned() {}
+    };
+    const result = await refreshProfile(model, {
+        platform: "linux", path, yaml,
+        fs: { readFileSync: () => "rules: []" },
+        coreConfigRepository: { async syncStartupFields(input) { synced.push(input); } },
+        profileNetworkEffects: {}, messages: {}
+    });
+    assert.equal(result.success, true);
+    assert.equal(synced.length, 1);
+    assert.equal(synced[0].clashPath, model.clashPath);
+    assert.deepEqual(synced[0].fields, ["external-ui"]);
+});
+
 test("renderer interface discovery suppresses only its own watcher flush and releases on failure", async () => {
     const { refreshProfile } = require("../../main/dist/electron/entry/renderer/refresh-profile");
     for (const fail of [false, true]) {

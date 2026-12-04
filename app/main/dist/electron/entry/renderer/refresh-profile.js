@@ -73,7 +73,7 @@ function refreshProfile(vm, dependencies) {
             }
         });
         const result = await apply({
-            profiles: vm.profiles, profilesPath: vm.profilesPath,
+            profiles: vm.profiles, profilesPath: vm.profilesPath, clashPath: vm.clashPath,
             confData: vm.confData, settings: vm.settings,
             tunConfig: state.tun ? buildTunConfig(vm.tunSettings, platform, vm.settings.proxyCore) : null,
             mixinEnabled: state.mixin, isCurrent, signal: request.controller.signal

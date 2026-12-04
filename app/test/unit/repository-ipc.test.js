@@ -279,3 +279,26 @@ test("core configuration edits restrict owned keys and reset preserves unrelated
     assert.equal(fs.existsSync(path.join(home, "Country.mmdb")), false);
     assert.equal(fs.readFileSync(path.join(home, "unrelated.txt"), "utf8"), "keep");
 });
+
+test("core configuration IPC synchronizes startup fields through the renderer client", async t => {
+    const { home, coreHandler, event } = harness(t, fs, true);
+    const core = createCoreConfigClient({ shouldReplaceWintun: async () => false, ipcRenderer: {
+        invoke: (_channel, operation, request) => coreHandler(event, operation, request)
+    } });
+    await core.initialize(home);
+    await core.syncStartupFields({
+        clashPath: home,
+        config: {
+            "external-ui": "new-ui",
+            "external-ui-name": "New UI",
+            "external-ui-url": "https://example.test/ui"
+        },
+        fields: []
+    });
+    const updated = await core.load(home);
+    assert.equal(updated["external-ui"], "new-ui");
+    assert.equal(updated["external-ui-name"], "New UI");
+    assert.equal(updated["external-ui-url"], "https://example.test/ui");
+    assert.equal((await coreHandler(event, "sync-startup-fields", { home, config: {}, fields: [1] })).ok, false);
+    assert.equal((await coreHandler(event, "sync-startup-fields", { home, config: [], fields: [] })).ok, false);
+});

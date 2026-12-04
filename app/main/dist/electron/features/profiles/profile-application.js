@@ -89,7 +89,17 @@ function createProfileApplication(deps) {
             nextStage("network-effects");
             success = response.status === 204;
             message = response.data && response.data.message || (deps.getLanguage?.() || createTranslator(1)).profileSwitchStatus({ status: response.status });
-            if (success) effects.setPayload(config, { tapAuthorized, submitted });
+            if (success) {
+                effects.setPayload(config, { tapAuthorized, submitted });
+                // Startup fields are best-effort; the core has already accepted this profile.
+                try {
+                    await deps.coreConfigRepository?.syncStartupFields({
+                        clashPath: input.clashPath,
+                        config,
+                        fields: input.settings?.startupConfigFields
+                    });
+                } catch (error) { console.error("syncStartupFields failed:", error); }
+            }
             if (!isCurrent()) return superseded();
             if (!success) {
                 return { success, message };

@@ -235,7 +235,7 @@ function registerRepositoryIpc({ ipcMain, app, getMainWindow, fs, path, yaml, fi
                 throw new Error("Invalid core configuration sender");
             }
             release = activity.begin();
-            if (!["initialize", "load", "randomize-ports", "start-pac", "update-value", "metadata", "reset", "update-geoip"].includes(operation)) throw new Error("Unsupported core configuration operation");
+            if (!["initialize", "load", "randomize-ports", "start-pac", "update-value", "sync-startup-fields", "metadata", "reset", "update-geoip"].includes(operation)) throw new Error("Unsupported core configuration operation");
             const home = requireHome(request.home, operation === "initialize");
             for (const file of ["config.yaml", "config.yml", "cfw-settings.yaml", "Country.mmdb", "wintun.dll"]) requireLocalFile(home, file);
             const config = createCoreConfigRepository({
@@ -272,6 +272,12 @@ function registerRepositoryIpc({ ipcMain, app, getMainWindow, fs, path, yaml, fi
                     : false;
                 if (!valid) throw new Error("Invalid core configuration value");
                 updateYamlValue({ fs, path, yaml, file: path.join(home, "config.yaml"), key, value: key === "mixed-port" ? parsePort(request.value) : request.value });
+            } else if (operation === "sync-startup-fields") {
+                if (!request.config || typeof request.config !== "object" || Array.isArray(request.config)) throw new Error("Invalid core configuration");
+                if (request.fields !== undefined && (!Array.isArray(request.fields) || request.fields.some(field => typeof field !== "string"))) {
+                    throw new Error("Invalid startup configuration fields");
+                }
+                await config.syncStartupFields({ clashPath: home, config: request.config, fields: request.fields });
             }
             else if (operation === "start-pac") {
                 if (!pacServer || platform !== "win32") throw new Error("PAC server is unavailable on this platform");
