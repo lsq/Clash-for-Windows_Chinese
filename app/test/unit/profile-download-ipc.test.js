@@ -61,6 +61,45 @@ test("profile download host authenticates frames and loads only saved parser pol
     assert.throws(() => handlers["profile-download"](event, request), /filename/);
 });
 
+test("profile download host serializes parser logs by job and ignores stale workers", async t => {
+    const root = fs.mkdtempSync(path.join(os.tmpdir(), "cfw-profile-logs-"));
+    t.after(() => fs.rmSync(root, { recursive: true, force: true }));
+    const home = path.join(root, ".config", "clash");
+    const folder = path.join(home, "profiles");
+    fs.mkdirSync(folder, { recursive: true });
+    fs.writeFileSync(path.join(home, "config.yaml"), "mixed-port: 12345");
+    fs.writeFileSync(path.join(home, "cfw-settings.yaml"), yaml.stringify({ profileParsersText: "" }));
+    fs.writeFileSync(path.join(folder, "list.yml"), "files: []\nindex: -1");
+    const mainFrame = {};
+    const webContents = { mainFrame };
+    const handlers = {};
+    let posted;
+    const worker = Object.assign(new EventEmitter(), {
+        postMessage(value) {
+            posted = value;
+            worker.emit("message", { type: "parser-log", job: 42, level: "info", text: "from worker" });
+            worker.emit("message", { type: "parser-log", job: 42, level: "error", text: "worker failed" });
+            worker.emit("message", { type: "result", ok: true, value: { result: { success: true }, mutations: [] } });
+            worker.emit("message", { type: "parser-log", job: 99, level: "warn", text: "stale worker" });
+        },
+        kill() {}
+    });
+    registerProfileDownloadIpc({
+        ipcMain: { handle: (channel, callback) => { handlers[channel] = callback; }, on: (channel, callback) => { handlers[channel] = callback; } },
+        app: { getPath: name => name === "home" || name === "temp" ? root : path.join(root, "app.exe"), once() {} },
+        getMainWindow: () => ({ webContents }), fs, path, yaml, workerPath: "/fixed/profile-worker.js",
+        forkWorker: () => worker
+    });
+    await handlers["profile-download"]({ sender: webContents, senderFrame: mainFrame }, {
+        id: 42, home, url: "https://example.test/profile", headersString: ""
+    });
+    const log = fs.readFileSync(path.join(root, "cfw-parser.log"), "utf8");
+    assert.equal(posted.job, 42);
+    assert.match(log, /level=info job=42 msg="from worker"/);
+    assert.match(log, /level=error job=42 msg="worker failed"/);
+    assert.doesNotMatch(log, /stale worker/);
+});
+
 test("download results target current profile identity when renderer indices change", async () => {
     const commits = [];
     const store = { state: { app: { clashPath: "home", profiles: { files: [{ time: "two.yml", url: "other" }, { time: "one.yml", url: "target" }] } } },

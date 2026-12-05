@@ -2,14 +2,20 @@
 
 const { createSettingsRepository } = require("../../features/settings/settings-repository");
 const { createProfilesRepository } = require("../../features/profiles/profiles-repository");
+const { createBoundedLogWriter } = require("../../core/runtime/bounded-log-writer");
+const { writeAtomic } = require("../../core/storage/atomic-file");
 const { resolveDownloadPolicy } = require("../../core/network/profile-download-policy");
 const { createTranslator } = require("../../core/i18n/language");
 
 function registerProfileDownloadIpc({ ipcMain, app, getMainWindow, fs, path, yaml, forkWorker, workerPath, Notification, platform = process.platform,
-    schedule = setTimeout, cancelTimer = clearTimeout }) {
+    schedule = setTimeout, cancelTimer = clearTimeout,
+    createLogWriter = createBoundedLogWriter, atomicWrite = writeAtomic }) {
     const jobs = new Map();
     const homes = [path.resolve(app.getPath("home"), ".config", "clash"), path.resolve(app.getPath("exe"), "..", "data")];
     const normalize = value => platform === "win32" ? value.toLowerCase() : value;
+    const parserLogFile = localFile(fs.realpathSync(app.getPath("temp")), "cfw-parser.log");
+    const parserLog = createLogWriter({ fs, path, file: parserLogFile, writeAtomic: atomicWrite, platform });
+    let parserLogEnabled = true;
     function localFile(folder, name) {
         if (typeof name !== "string" || !name || name === "." || name === ".." || /[\\/:\0]/.test(name)) throw new Error("Invalid profile filename");
         const file = path.join(folder, name);
@@ -41,7 +47,9 @@ function registerProfileDownloadIpc({ ipcMain, app, getMainWindow, fs, path, yam
             localFile(profilesPath, profile.time.replace(/\.ya?ml$/, ".change.yml"));
         }
         const confData = yaml.parse(fs.readFileSync(localFile(home, "config.yaml"), "utf8")) || {};
-        const logPath = localFile(fs.realpathSync(app.getPath("temp")), "cfw-parser.log");
+        const logPath = parserLogFile;
+        try { parserLog.prepare(); parserLogEnabled = true; }
+        catch (_error) { parserLogEnabled = false; }
         // The privileged worker receives only saved policy; IPC cannot select parser code or paths.
         const worker = forkWorker(workerPath, [], { serviceName: "CFW profile parsers", stdio: "ignore" });
         return new Promise((resolve, reject) => {
@@ -59,13 +67,19 @@ function registerProfileDownloadIpc({ ipcMain, app, getMainWindow, fs, path, yam
             jobs.set(request.id, { sender: event.sender, cancel: () => finish(true) });
             worker.on("exit", () => finish(true));
             worker.on("message", message => {
+                if (message.type === "parser-log") {
+                    if (!parserLogEnabled || !jobs.has(message.job)) return;
+                    try { parserLog.write(message.job, message.level, message.text); }
+                    catch (_error) {}
+                    return;
+                }
                 if (message.type === "result") finish(!message.ok, message.value);
                 else if (message.type === "notify" && settings.showNotifications && Notification) {
                     new Notification({ title: String(message.title || ""), body: String(message.body || ""), silent: message.silent !== false }).show();
                 }
             });
             worker.postMessage({
-                type: "download", url: request.url, headersString: request.headersString,
+                type: "download", job: request.id, url: request.url, headersString: request.headersString,
                 app: { clashPath: home, profilesPath, profiles, settings, confData },
                 language: request.language === 1 ? 1 : 0,
                 logPath

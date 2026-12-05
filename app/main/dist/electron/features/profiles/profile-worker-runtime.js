@@ -9,11 +9,15 @@ function createProfileWorkerRuntime({ parentPort, parserDependencies, createLang
         try {
             const mutations = [];
             const store = {
-                state: { app: message.app }, dispatch: async () => message.logPath,
+                state: { app: message.app },
                 commit(type, payload) { mutations.push({ type, payload }); }
             };
+            const emitLog = (level, text) => parentPort.postMessage({
+                type: "parser-log", job: message.job, level, text
+            });
             const parser = createProfileParser({
-                ...parserDependencies, store, getLanguage: () => createLanguage(message.language),
+                ...parserDependencies, store, emitLog,
+                getLanguage: () => createLanguage(message.language),
                 notify: (title, body, silent) => parentPort.postMessage({ type: "notify", title, body, silent })
             });
             const result = await parser.downloadProfile({ url: message.url, headersString: message.headersString });

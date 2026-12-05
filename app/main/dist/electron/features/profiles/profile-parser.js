@@ -138,8 +138,8 @@ function mergeProfileYaml(source, mixin, { yaml, cloneDeep, reduce, shuffle }) {
 function createProfileParser(dependencies) {
     const {
         store, axios, got, fs, path, yaml, cloneDeep, reduce, shuffle,
-        requireFromString, Console, notify, diff3Merge, parseContentDisposition,
-        HttpsProxyAgent, getLanguage
+        requireFromString, createParserScriptConsole = () => console, emitLog = () => {},
+        notify, diff3Merge, parseContentDisposition, HttpsProxyAgent, getLanguage
     } = dependencies;
 
     function configuredHeaders(extra = {}) {
@@ -198,23 +198,14 @@ function createProfileParser(dependencies) {
     }
 
     async function parseProfile(url, content, logToFile = false) {
-        let logStream;
-        let logFinished;
         try {
             const files = store.state.app.profiles.files || [];
             const profile = files.find(item => item.url === url) || { url };
-            const logPath = await store.dispatch("getParserLogPath");
-            logStream = fs.createWriteStream(logPath);
-            if (typeof logStream.once === "function") {
-                logFinished = new Promise(resolve => {
-                    logStream.once("finish", resolve);
-                    logStream.on("error", resolve);
-                });
-            }
-            const logger = new Console(logStream);
+            const logger = logToFile ? createParserScriptConsole({ emit: emitLog }) : console;
+            const scriptOptions = logToFile ? { console: logger } : {};
             const context = {
                 axios, yaml, homeDir: store.state.app.clashPath,
-                console: logToFile ? logger : console,
+                console: logger,
                 notify(message, title = "", silent = true) { notify(message, title, silent); }
             };
             let parsers = [];
@@ -226,14 +217,14 @@ function createProfileParser(dependencies) {
             let result = content;
             for (const parser of matched) {
                 if (parser.code) {
-                    result = await requireFromString(`'use strict';\n${parser.code}`).parse(result, context, profile);
+                    result = await requireFromString(`'use strict';\n${parser.code}`, "", scriptOptions).parse(result, context, profile);
                 }
                 if (parser.file) {
                     const fileContent = fs.readFileSync(parser.file, "utf-8");
                     if (/\.ya?ml$/.test(parser.file)) {
                         result = mergeProfileYaml(result, yaml.parse(fileContent), { yaml, cloneDeep, reduce, shuffle });
                     } else if (/\.js$/.test(parser.file)) {
-                        result = await requireFromString(`'use strict';\n${fileContent}`, parser.file).parse(result, context, profile);
+                        result = await requireFromString(`'use strict';\n${fileContent}`, parser.file, scriptOptions).parse(result, context, profile);
                     }
                 }
                 if (parser.yaml) {
@@ -253,15 +244,12 @@ function createProfileParser(dependencies) {
                     if (response.status !== 200) {
                         throw new Error(`Remote parser download failed with status: ${response.status}`);
                     }
-                    result = await requireFromString(`'use strict';\n${response.data}`).parse(result, context, profile);
+                    result = await requireFromString(`'use strict';\n${response.data}`, "", scriptOptions).parse(result, context, profile);
                 }
             }
             return result;
         } catch (error) {
             throw { ...error, message: `[Parser Error] ${error.message}` };
-        } finally {
-            logStream?.end?.();
-            if (logFinished) await logFinished;
         }
     }
 
