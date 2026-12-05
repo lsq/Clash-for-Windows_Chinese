@@ -321,6 +321,11 @@ function createProxiesPage({
                 }
                 this.saveShowSecIdxs();
             },
+            providerHint(proxy) {
+                if (!proxy.provider) return this.nodeHint(proxy);
+                const type = proxy.providerType ? `| ${proxy.providerType}` : "";
+                return `Provider: ${proxy.provider.name}${type}`;
+            },
             nodeHint(proxy) {
                 const group = this.proxies.find(item => item.name === proxy.name);
                 if (!group) return "";
@@ -468,6 +473,7 @@ function createProxiesPage({
                             return {
                                 name: proxyName,
                                 provider,
+                                providerType: providerProxy.type || "",
                                 latency: this.testingProxyNames.includes(proxyName) ? -1 : delay === undefined ? "" : delay === 0 ? TIMEOUT_LATENCY : `${delay} ms`,
                                 delay: delay || maximumDelay,
                                 udp: providerProxy.udp || false,
@@ -565,7 +571,7 @@ function createProxiesPage({
                     createElement("div", { staticClass: "item-name", class: { offline: !proxy.alive } }, [viewModel._v(`\n                    ${viewModel._s(proxy.name)}\n                  `)]),
                     viewModel._v(" "),
                     createElement("div", { staticClass: "item-bottom" }, [
-                        createElement("div", { staticClass: "item-hint" }, [viewModel._v(`\n                      ${viewModel._s(proxy.provider ? `Provider: ${proxy.provider.name}` : viewModel.nodeHint(proxy))}\n                    `)]),
+                        createElement("div", { staticClass: "item-hint" }, [viewModel._v(`\n                      ${viewModel._s(viewModel.providerHint(proxy))}\n                    `)]),
                         viewModel._v(" "),
                         proxy.udp ? createElement("div", { staticClass: "item-udp" }, [viewModel._v("UDP")]) : viewModel._e()
                     ])

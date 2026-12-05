@@ -101,10 +101,12 @@ test("bounded parser log appends formatted lines, keeps the newest tail and reje
     first.prepare();
     first.write(7, "info", "second line");
     first.write(7, "warn", "third\nline");
+    first.write(7, "error", 'backslash\\ quote" carriage\rreturn\nnewline');
     const initial = fs.readFileSync(file, "utf8");
     assert.match(initial, /msg="kept\?"/);
     assert.match(initial, /time="2026-06-24T12:00:00.000Z" level=info job=7 msg="second line"/);
     assert.match(initial, /level=warn job=7 msg="third\\nline"/);
+    assert.match(initial, /msg="backslash\\\\ quote\\" carriage\\rreturn\\nnewline"/);
 
     const capped = makeWriter(70, 0);
     capped.prepare();

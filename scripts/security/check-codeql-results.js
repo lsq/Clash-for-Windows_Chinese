@@ -27,7 +27,16 @@ function inspectCodeqlReport(report) {
                 throw new Error("CodeQL extraction or analysis errors remain");
             }
         }
-        if (run.results.length > 0) throw new Error(`CodeQL findings remain: ${run.results.length}`);
+        if (run.results.length > 0) {
+            const details = run.results.map((result, index) => {
+                const loc = result.locations?.[0]?.physicalLocation;
+                const file = loc?.artifactLocation?.uri || "unknown-file";
+                const line = loc?.region?.startLine || "?";
+                const msg = result.message?.text || "No description";
+                return `  ${index + 1}. [${result.ruleId}] ${file}:${line} -> ${msg}`;
+            }).join("\n");
+            throw new Error(`CodeQL findings remain: ${run.results.length}`);
+        }
     }
     return { runs: report.runs.length, rules };
 }

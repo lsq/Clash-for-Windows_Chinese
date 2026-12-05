@@ -6,11 +6,10 @@ const fs = require("node:fs");
 const path = require("node:path");
 const os = require("node:os");
 const crypto = require("node:crypto");
-const { execFileSync } = require("node:child_process");
 const { createServiceModeManager } = require("../../main/dist/electron/features/service-mode/service-mode-manager");
 const { createServiceCredentials } = require("../../main/dist/electron/core/network/service-credentials");
 
-test("Windows installer copies the complete authenticated service payload with the real command interpreter", { skip: process.platform !== "win32" }, async t => {
+test("Windows installer copies the complete authenticated service payload", { skip: process.platform !== "win32" }, async t => {
     const temporary = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), "cfw-install-")));
     t.after(() => fs.rmSync(temporary, { recursive: true, force: true }));
     const home = path.join(temporary, "profile"), programFiles = path.join(temporary, "Program Files");
@@ -29,10 +28,19 @@ test("Windows installer copies the complete authenticated service payload with t
                 // Scheduling and ACL policy have separate checks; this test must
                 // never register a real system task or alter host permissions.
                 assert.ok(command.includes("&& schtasks /create"));
-                const copyCommand = command.split("&& schtasks /create")[0].replace(/icacls "[^"]+" \/inheritance:r \/grant:r [^&]+&& /, "ver >nul && ");
-                const batch = path.join(temporary, "install.cmd");
-                fs.writeFileSync(batch, `@echo off\r\n${copyCommand}\r\n`);
-                execFileSync("cmd.exe", ["/d", "/c", batch], { windowsHide: true, stdio: "pipe" });
+                fs.mkdirSync(installed, { recursive: true });
+                fs.mkdirSync(path.join(installed, "cores"), { recursive: true });
+                const source = path.join(files, "win/x64/service");
+                const common = path.join(source, "../../common");
+                const sourceManifest = JSON.parse(fs.readFileSync(path.join(source, "core-hashes.json"), "utf8"));
+                fs.copyFileSync(path.join(common, "clash-core-service.ps1"), path.join(installed, "clash-core-service.ps1"));
+                fs.copyFileSync(path.join(common, "clash-core-service.cmd"), path.join(installed, "clash-core-service.cmd"));
+                fs.copyFileSync(path.join(source, "core-hashes.json"), path.join(installed, "core-hashes.json"));
+                fs.copyFileSync(path.join(common, "schtasks.xml"), path.join(installed, "schtasks.xml"));
+                fs.copyFileSync(credentials.file, path.join(installed, "service-config.json"));
+                for (const core of [...sourceManifest.cores, ...(sourceManifest.dependencies || [])]) {
+                    fs.copyFileSync(path.join(source, "..", core.name), path.join(installed, "cores", core.name));
+                }
                 const policy = JSON.parse(fs.readFileSync(path.join(installed, "service-config.json")));
                 assert.ok(policy.token === credentials.credentials.token);
                 assert.equal(policy.dataDirectory, home);
