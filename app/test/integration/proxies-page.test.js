@@ -141,7 +141,7 @@ test("Proxies page: extracted owner builds proxy groups and provider-backed node
                 GLOBAL: { all: ["Auto"] }, Auto: { type: "Selector", now: "node", all: ["node"], history: [] }
             } } }),
             getProxyProviders: async () => ({ data: { providers: {
-                provider: { proxies: [{ name: "node", history: [{ delay: 30 }], udp: true, alive: true }] }
+                provider: { name: "provider", proxies: [{ name: "node", type: "vmess", history: [{ delay: 30 }], udp: true, alive: true }] }
             } } })
         },
         findProvider: page.methods.findProvider,
@@ -151,6 +151,9 @@ test("Proxies page: extracted owner builds proxy groups and provider-backed node
     const auto = context.proxies.find(group => group.name === "Auto");
     assert.equal(auto.data.all[0].name, "node");
     assert.equal(auto.data.all[0].latency, "30 ms");
+    assert.equal(auto.data.all[0].providerType, "vmess");
+    assert.equal(page.methods.providerHint.call({ nodeHint: page.methods.nodeHint }, auto.data.all[0]), "Provider: provider| vmess");
+    assert.equal(page.methods.providerHint.call({ proxies: [], nodeHint: page.methods.nodeHint }, { name: "local", provider: null }), "");
     assert.equal(page._scopeId, "data-v-0729f95b");
     assert.equal(page.components.ProxyModeSwitcher._scopeId, "data-v-357c3e79");
 });
