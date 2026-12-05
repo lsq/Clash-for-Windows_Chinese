@@ -60,6 +60,7 @@ function createBoundedLogWriter({
         const safeLevel = ["info", "warn", "error"].includes(level) ? level : "info";
         const safeJob = Number.isSafeInteger(job) && job > 0 ? job : 0;
         const body = String(text == null ? "" : text)
+            .replace(/\\/g, "\\\\")
             .replace(/\r/g, "\\r")
             .replace(/\n/g, "\\n")
             .replace(/"/g, '\\"');
