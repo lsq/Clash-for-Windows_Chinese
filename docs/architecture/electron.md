@@ -103,7 +103,7 @@ servers and never send DHCP packets to the developer's network.
 Port availability checks and random candidate selection use a named main-process
 interface bound to loopback. Mixed-port changes still require confirmation from
 the core that it activated the requested port. Settings opens parser, script and
-GUI logs by fixed identity rather than supplying a filesystem target.
+GUI logs by fixed identity rather than supplying a filesystem target. Subscription parser logs are appended by one main-process writer with ISO timestamps, levels, job ids and a 2 MiB tail limit; worker scripts receive a per-run console that writes through that writer.
 
 External editors receive only a private temporary document. The host loads the
 editor command from saved settings and spawns it without a shell; shell pipelines

@@ -5,9 +5,15 @@ const assert = require("node:assert/strict");
 const fs = require("node:fs");
 const os = require("node:os");
 const path = require("node:path");
+const Module = require("node:module");
+const { pathToFileURL } = require("node:url");
+const util = require("node:util");
+const vm = require("node:vm");
 const yaml = require("../../main/node_modules/yaml");
 const lodash = require("../../main/node_modules/lodash");
 const releaseConfig = require("../../main/dist/electron/core/release/release-config.json");
+const { createParserScriptConsole } = require("../../main/dist/electron/core/runtime/parser-script-console");
+const { createScriptModuleCompiler } = require("../../main/dist/electron/core/runtime/script-module");
 const {
     createProfileParser,
     mergeProfileYaml,
@@ -284,4 +290,80 @@ test("profile metadata parsers keep legacy fallbacks", () => {
     assert.deepEqual(parseHeaderString("A: one\nB: two"), { A: "one", B: "two" });
     assert.deepEqual(parseHeaderString("broken"), {});
     assert.deepEqual(parseSubscriptionInfo("upload=5; total=9"), { upload: 5, total: 9 });
+});
+
+function parserWithScriptConsole(events, tag) {
+    const compiler = createScriptModuleCompiler({ Module, vm, path }).compile;
+    const code = `
+module.exports.parse = (content, context) => {
+  console.log("bare ${tag}");
+  context.console.warn("context ${tag}");
+  return content;
+};
+`;
+    return createProfileParser({
+        store: { state: { app: { clashPath: "C:/cfw", profiles: { files: [] }, settings: {
+            profileParsersText: yaml.stringify({ parsers: [{ url: "https://example/profile", code }] })
+        } } } },
+        axios: {}, fs: { readFileSync() {} }, path, yaml,
+        cloneDeep: lodash.cloneDeep, reduce: lodash.reduce, shuffle: lodash.shuffle,
+        requireFromString: compiler,
+        createParserScriptConsole: options => createParserScriptConsole({ ...options, format: util.format }),
+        emitLog: (level, text) => events.push([level, text]),
+        notify() {}, diff3Merge() {}, parseContentDisposition() {}, HttpsProxyAgent: class {},
+        getLanguage: () => ({})
+    });
+}
+
+test("ESM parser scripts are loaded with import support and emit parser logs", async () => {
+    const events = [];
+    const code = `
+import fs from "fs";
+export const parse = async (content, context) => {
+  console.log("esm bare");
+  context.console.log("esm context", fs.existsSync("."));
+  return content;
+};
+`;
+    const parser = createProfileParser({
+        store: { state: { app: { clashPath: "C:/cfw", profiles: { files: [] }, settings: {
+            profileParsersText: yaml.stringify({ parsers: [{ url: "https://example/profile", code }] })
+        } } } },
+        axios: {}, fs, path, yaml,
+        cloneDeep: lodash.cloneDeep, reduce: lodash.reduce, shuffle: lodash.shuffle,
+        requireFromString: createScriptModuleCompiler({
+            Module, vm, path, fs, os, pathToFileURL,
+            resolveSpecifier: specifier => require.resolve(specifier, { paths: [path.join(__dirname, "../../main")] })
+        }).compile,
+        createParserScriptConsole: options => createParserScriptConsole({ ...options, format: util.format }),
+        emitLog: (level, text) => events.push([level, text]),
+        notify() {}, diff3Merge() {}, parseContentDisposition() {}, HttpsProxyAgent: class {},
+        getLanguage: () => ({})
+    });
+    const result = await parser.parseProfile("https://example/profile", "rules: []\n", true);
+    assert.equal(result, "rules: []\n");
+    assert.deepEqual(events, [["info", "esm bare"], ["info", "esm context true"]]);
+});
+
+test("parser scripts capture bare console and context console without sharing loggers between runs", async () => {
+    const url = "https://example/profile";
+    const consecutive = [];
+    const parser = parserWithScriptConsole(consecutive, "consecutive");
+    await parser.parseProfile(url, "rules: []\n", true);
+    await parser.parseProfile(url, "rules: []\n", true);
+    assert.deepEqual(consecutive, [
+        ["info", "bare consecutive"],
+        ["warn", "context consecutive"],
+        ["info", "bare consecutive"],
+        ["warn", "context consecutive"]
+    ]);
+
+    const first = [];
+    const second = [];
+    await Promise.all([
+        parserWithScriptConsole(first, "first").parseProfile(url, "rules: []\n", true),
+        parserWithScriptConsole(second, "second").parseProfile(url, "rules: []\n", true)
+    ]);
+    assert.deepEqual(first, [["info", "bare first"], ["warn", "context first"]]);
+    assert.deepEqual(second, [["info", "bare second"], ["warn", "context second"]]);
 });
